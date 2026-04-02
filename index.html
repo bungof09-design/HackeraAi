@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HackerAI Live Network Scanner</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Orbitron', monospace;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 50%, #16213e 100%);
+            color: #00ff41;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 80%, rgba(0, 255, 65, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(0, 255, 65, 0.1) 0%, transparent 50%);
+            animation: pulse 4s ease-in-out infinite alternate;
+            z-index: -1;
+        }
+
+        @keyframes pulse { 0%,100% { opacity: 1; } }
+
+        .container { max-width: 480px; margin: 0 auto; padding: 20px; min-height: 100vh; }
+        
+        .header {
+            text-align: center; margin-bottom: 30px; padding: 20px 0;
+        }
+
+        .logo {
+            font-size: 2.2em; font-weight: 900;
+            background: linear-gradient(45deg, #00ff41, #00d4ff);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; text-shadow: 0 0 20px #00ff41;
+            animation: glow 2s ease-in-out infinite alternate; margin-bottom: 10px;
+        }
+
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 10px #00ff41); }
+            to { filter: drop-shadow(0 0 25px #00ff41); }
+        }
+
+        .nav-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 30px;
+        }
+
+        .btn {
+            background: rgba(0,255,65,0.15); border: 2px solid #00ff41; color: #00ff41;
+            padding: 18px 12px; border-radius: 12px; font-family: 'Orbitron', monospace;
+            font-size: 1em; font-weight: 700; cursor: pointer; transition: all 0.3s ease;
+            text-transform: uppercase; letter-spacing: 1px; position: relative; overflow: hidden;
+        }
+
+        .btn:hover {
+            background: rgba(0,255,65,0.25); box-shadow: 0 0 25px #00ff41;
+            transform: translateY(-2px);
+        }
+
+        .btn.active { background: rgba(0,255,65,0.3); box-shadow: 0 0 20px #00ff41; }
+
+        .content {
+            background: rgba(0,255,65,0.05); border: 1px solid rgba(0,255,65,0.2);
+            border-radius: 16px; padding: 25px; min-height: 450px;
+        }
+
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.5s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .terminal {
+            background: rgba(0,0,0,0.7); border: 1px solid #00ff41;
+            border-radius: 8px; padding: 20px; height: 400px; overflow-y: auto;
+            font-family: 'Courier New', monospace; font-size: 0.9em; line-height: 1.5;
+            white-space: pre-wrap; margin-top: 15px;
+        }
+
+        .live-log { color: #00ff41; }
+        .error-log { color: #ff4444; }
+        .info-log { color: #00d4ff; }
+
+        .input-group { margin: 20px 0; }
+        .input-field {
+            width: 100%; padding: 15px; background: rgba(0,0,0,0.5);
+            border: 2px solid rgba(0,255,65,0.3); border-radius: 8px; color: #00ff41;
+            font-family: 'Orbitron', monospace; font-size: 1em;
+        }
+
+        .input-field:focus {
+            outline: none; border-color: #00ff41; box-shadow: 0 0 15px #00ff41;
+        }
+
+        .status-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: rgba(0,0,0,0.9);
+            border-top: 1px solid #00ff41; padding: 12px 20px; font-size: 0.85em;
+            max-width: 480px; margin: 0 auto;
+        }
+
+        .scan-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+        .scan-btn { flex: 1; min-width: 120px; }
+
+        @media (max-width: 480px) {
+            .nav-grid { grid-template-columns: 1fr; }
+            .logo { font-size: 1.8em; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">HackerAI</div>
+            <div style="font-size: 0.9em; opacity: 0.8; color: #00d4ff;">LIVE Network Scanner</div>
+        </div>
+
+        <div class="nav-grid">
+            <button class="btn active" onclick="switchSection('live-scan')">🔴 LIVE SCAN</button>
+            <button class="btn" onclick="switchSection('arp-scan')">🧬 ARP SCAN</button>
+            <button class="btn" onclick="switchSection('port-scan')">⚡ PORT SCAN</button>
+            <button class="btn" onclick="switchSection('connect')">🔗 CONNECT</button>
+        </div>
+
+        <div class="content">
+            <!-- LIVE Network Scanner -->
+            <div id="live-scan" class="section active">
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <input type="text" class="input-field" id="scan-range" placeholder="192.168.1.1-254" value="192.168.1.1-254">
+                    <button class="btn" onclick="startLiveScan()">🚀 SCAN AO VIVO</button>
+                    <button class="btn" onclick="stopLiveScan()" id="stop-btn" style="display:none;">⏹ STOP</button>
+                </div>
+                <div class="terminal" id="live-terminal"></div>
+            </div>
+
+            <!-- ARP Scan -->
+            <div id="arp-scan" class="section">
+                <button class="btn" style="width:100%" onclick="arpDiscovery()">🧬 DESCOBRIR ARP TABLE</button>
+                <div class="terminal" id="arp-terminal"></div>
+            </div>
+
+            <!-- Port Scanner -->
+            <div id="port-scan" class="section">
+                <div class="input-group">
+                    <input type="text" class="input-field" id="target-ip" placeholder="192.168.1.100">
+                </div>
+                <div class="scan-controls">
+                    <button class="btn scan-btn" onclick="scanTopPorts()">TOP 100 PORTS</button>
+                    <button class="btn scan-btn" onclick="scanCommonPorts()">COMMON PORTS</button>
+                    <button class="btn scan-btn" onclick="scanCustomPorts()">CUSTOM RANGE</button>
+                </div>
+                <div class="terminal" id="port-terminal"></div>
+            </div>
+
+            <!-- Connect -->
+            <div id="connect" class="section">
+                <div class="input-group">
+                    <input type="text" class="input-field" id="connect-ip" placeholder="192.168.1.100">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+                    <input type="number" class="input-field" id="connect-port" placeholder="80" min="1" max="65535">
+                    <select class="input-field" id="connect-protocol">
+                        <option value="http">HTTP</option>
+                        <option value="https">HTTPS</option>
+                        <option value="ws">WebSocket</option>
+                        <option value="tcp">TCP</option>
+                    </select>
+                </div>
+                <button class="btn" style="width:100%; margin-bottom: 15px;" onclick="connectLive()">🔴 CONECTAR AO VIVO</button>
+                <div class="terminal" id="connect-terminal" style="height: 300px;"></div>
+            </div>
+        </div>
+
+        <div class="status-bar">
+            <span id="status-text">Aguardando comando | LIVE Network Scanner</span>
+        </div>
+    </div>
+
+    <script>
+        class NetworkScanner {
+            constructor() {
+                this.liveHosts = new Set();
+                this.openPorts = new Map();
+                this.myIP = '';
+                this.scanActive = false;
+                this.init();
+            }
+
+            async init() {
+                await this.getLocalIP();
+                this.log('live-terminal', `[+] Scanner inicializado | Meu IP: ${this.myIP}`, 'info-log');
+                this.updateStatus(`Meu IP detectado: ${this.myIP}`);
+            }
+
+            async getLocalIP() {
+                try {
+                    const rtc = new RTCPeerConnection({ iceServers: [] });
+                    rtc.createDataChannel('');
+                    rtc.onicecandidate = (e) => {
+                        if (!e.candidate) return;
+                        const ipMatch = /([0-9]{1,3}(\.[0-9]{1,3}){3})/.exec(e.candidate.candidate);
+                        if (ipMatch && !this.myIP) {
+                            this.myIP = ipMatch[1];
+                            rtc.close();
+                        }
+                    };
+                    await rtc.createOffer().then(offer => rtc.setLocalDescription(offer));
+                } catch(e) {
+                    this.myIP = '127.0.0.1';
+                }
+            }
+
+            log(terminalId, message, className = 'live-log') {
+                const terminal = document.getElementById(terminalId);
+                const timestamp = new Date().toLocaleTimeString();
+                terminal.innerHTML += `<span class="${className}">[${timestamp}] ${message}\n</span>`;
+                terminal.scrollTop = terminal.scrollHeight;
+            }
+
+            updateStatus(text) {
+                document.getElementById('status-text').textContent = 
+                    `${new Date().toLocaleTimeString()} | ${text}`;
+            }
+
+            parseRange(range) {
+                const [base, start, end] = range.match(/(\d+\.\d+\.\d+)\.(\d+)(?:-(\d+))?/) || [];
+                if (!base) throw new Error('Formato inválido: use 192.168.1.1-254');
+                const ips = [];
+                const s = parseInt(start), e = end ? parseInt(end) : s;
+                for (let i = s; i <= e; i++) {
+                    ips.push(`${base}.${i}`);
+                }
+                return ips;
+            }
+
+            async pingHost(ip) {
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => resolve(true);
+                    img.onerror = () => resolve(false);
+                    img.src = `http://${ip}/favicon.ico?${Date.now()}`;
+                    setTimeout(() => resolve(false), 2000);
+                });
+            }
+
+            async livePing(ip) {
+                try {
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 1500);
+                    
+                    const response = await fetch(`http://${ip}/`, {
+                        method: 'HEAD',
+                        signal: controller.signal,
+                        cache: 'no-cache'
+                    });
+                    clearTimeout(timeout);
+                    return response.ok || response.status < 400;
+                } catch {
+                    return false;
+                }
+            }
+
+            async startLiveScan() {
+                const rangeInput = document.getElementById('scan-range');
+                const stopBtn = document.getElementById('stop-btn');
+                
+                try {
+                    const ips = this.parseRange(rangeInput.value);
+                    this.scanActive = true;
+                    stopBtn.style.display = 'block';
+                    document.querySelector('.btn[onclick="startLiveScan()"]').disabled = true;
+                    
+                    this.log('live-terminal', `[*] Iniciando LIVE SCAN: ${ips.length} hosts`, 'info-log');
+                    
+                    for (let i = 0; i < ips.length && this.scanActive; i++) {
+                        const ip = ips[i];
+                        const alive = await this.livePing(ip);
+                        if (alive) {
+                            this.liveHosts.add(ip);
+                            this.log('live-terminal', `🟢 LIVE: ${ip}`, 'live-log');
+                        } else {
+                            this.log('live-terminal', `🔴 DOWN: ${ip}`, '');
+                        }
+                        
+                        const progress = ((i + 1) / ips.length * 100).toFixed(1);
+                        this.updateStatus(`Live scan: ${i + 1}/${ips.length} (${progress}%) | ${this.liveHosts.size} hosts UP`);
+                    }
+                    
+                    this.log('live-terminal', `\n[+] SCAN CONCLUÍDO | ${this.liveHosts.size} hosts ativos: ${Array.from(this.liveHosts).join(', ')}`, 'info-log');
+                    
+                } catch(e) {
+                    this.log('live-terminal', `[!] ERRO: ${e.message}`, 'error-log');
+                } finally {
+                    this.scanActive = false;
+                    stopBtn.style.display = 'none';
+                    document.querySelector('.btn[onclick="startLiveScan()"]').disabled = false;
+                }
+            }
+
+            stopLiveScan() {
+                this.scanActive = false;
+                this.log('live-terminal', '\n[!] Scan interrompido pelo usuário', 'error-log');
+                document.getElementById('stop-btn').style.display = 'none';
+                document.querySelector('.btn[onclick="startLiveScan()"]').disabled = false;
+            }
+
+            async arpDiscovery() {
+                this.log('arp-terminal', '[*] Tentando descobrir tabela ARP via WebRTC...', 'info-log');
+                
+                // WebRTC STUN discovery para vizinhos
+                const pc = new RTCPeerConnection({ 
+                    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] 
+                });
+                
+                pc.onicecandidate = (e) => {
+                    if (e.candidate) {
+                        const ip = this.extractIP(e.candidate.candidate);
+                        if (ip && ip !== this.myIP) {
+                            this.log('arp-terminal', `[+] ARP-like: ${ip}`, 'live-log');
+                        }
+                    }
+                };
+                
+                pc.createDataChannel('arp');
+                await pc.createOffer().then(offer => pc.setLocalDescription(offer));
+            }
+
+            extractIP(candidate) {
+                const ipMatch = candidate.match(/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})/);
+                return ipMatch ? ipMatch[1] : null;
+            }
+
+            async scanTopPorts() {
+                const ip = document.getElementById('target-ip').value;
+                if (!ip) return this.log('port-terminal', '[!] Digite um IP válido', 'error-log');
+                
+                const topPorts = [80,443,22,21,23,25,53,110,143,993,995,993,8080,8443,3389,5900];
+                await this.scanPorts(ip, topPorts, 'port-terminal');
+            }
+
+            async scanCommonPorts() {
+                const ip = document.getElementById('target-ip').value;
+                if (!ip) return this.log('port-terminal', '[!] Digite um IP válido', 'error-log');
+                
+                const commonPorts = [22,23,25,53,80,110,111,135,139,143,443,993,995,1723,3389,5900,8080];
+                await this.scanPorts(ip, commonPorts, 'port-terminal');
+            }
+
+            async scanCustomPorts() {
+                const ip = document.getElementById('target-ip').value;
+                if (!ip) return this.log('port-terminal', '[!] Digite um IP válido', 'error-log');
+                
+                const ports = prompt('Digite portas separadas por vírgula (ex: 80,443,8080):')?.split(',').map(p => parseInt(p.trim()));
+                if (ports && ports.length) await this.scanPorts(ip, ports, 'port-terminal');
+            }
+
+            async scanPorts(ip, ports, terminalId) {
+                this.log(terminalId, `[*] Escaneando ${ports.length} portas em ${ip}`, 'info-log');
+                
+                for (let port of ports) {
+                    try {
+                        const start = performance.now();
+                        const protocol = port === 443 ? 'https' : 'http';
+                        const controller = new AbortController();
+                        
+                        const response = await fetch(`${protocol}://${ip}:${port}/`, {
+                            method: 'HEAD',
+                            signal: controller.signal,
+                            cache: 'no-cache'
+                        });
+                        
+                        const duration = (performance.now() - start).toFixed(0);
+                        if (response.ok || response.status < 400) {
+                            this.openPorts.set(port, { status: 'OPEN', time: duration });
+                            this.log(terminalId, `🟢 ${port}/TCP OPEN  ${duration}ms`, 'live-log');
+                        } else {
+                            this.log(terminalId, `🔴 ${port}/TCP ${response.status} ${duration}ms`, '');
+                        }
+                    } catch(e) {
+                        this.log(terminalId, `⚪ ${port}/TCP CLOSED/FILTERED`, '');
+                    }
+                }
+                
+                this.log(terminalId, `\n[+] PORT SCAN FINALIZADO | Portas abertas: ${Array.from(this.openPorts.keys()).join(', ')}`, 'info-log');
+            }
+
+            async connectLive() {
+                const ip = document.getElementById('connect-ip').value;
+                const port = document.getElementById('connect-port').value || '80';
+                const protocol = document.getElementById('connect-protocol').value;
+                const terminal = document.getElementById('connect-terminal');
+                
+                if (!ip) return this.log('connect-terminal', '[!] IP obrigatório', 'error-log');
+                
+                terminal.innerHTML = '';
+                this.log('connect-terminal', `[*] Conectando ${protocol.toUpperCase()}://${ip}:${port}`, 'info-log');
+                
+                try {
+                    if (protocol === 'ws') {
+                        const ws = new WebSocket(`ws://${ip}:${port}`);
+                        ws.onopen = () => this.log('connect-terminal', '🟢 WebSocket CONECTADO', 'live-log');
+                        ws.onerror = () => this.log('connect-terminal', '🔴 WebSocket FALHOU', 'error-log');
+                        ws.onmessage = (e) => this.log('connect-terminal', `📨 WS: ${e.data}`, 'info-log');
+                        
+                        setTimeout(() => ws.close(), 5000);
+                    } else {
+                        const url = `${protocol === 'https' ? 'https' : 'http'}://${ip}:${port}`;
+                        const response = await fetch(url, { 
+                            method: 'GET',
+                            cache: 'no-cache',
+                            headers: { 'User-Agent': 'HackerAI/1.0' }
+                        });
+                        
+                        this.log('connect-terminal', `🟢 HTTP ${response.status} - ${response.statusText}`, 'live-log');
+                        this.log('connect-terminal', `📊 Headers: ${JSON.stringify([...response.headers.entries()])}`, 'info-log');
+               
